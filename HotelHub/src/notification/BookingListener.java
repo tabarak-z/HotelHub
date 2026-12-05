@@ -1,1 +1,4 @@
-package notification;public interface BookingListener{void onBookingEvent(BookingEvent event);}
+package notification;
+public interface BookingListener{
+    void onBookingEvent(BookingEvent event);
+}
