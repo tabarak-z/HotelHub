@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="HotelHub Main" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="ui.Main" />
+    <module name="HotelHub" />
+    <option name="PROGRAM_PARAMETERS" value="--menu" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/HotelHub" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

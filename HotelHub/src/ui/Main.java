@@ -1,25 +1,30 @@
-
 package ui;
-import java.nio.file.*;
-import java.time.*;
-import java.util.*;
-import room.*;
-import repository.*;
-import payment.*;
-import pricing.*;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.List;
+import java.util.Map;
+
+import com.thirdparty.GlobalPayGateway;
+import com.thirdparty.PayFastClient;
 import notification.*;
+import payment.*;
+import pricing.StandardPricingPolicy;
+import pricing.StandardRefundPolicy;
+import repository.*;
+import room.*;
 import service.*;
-import com.thirdparty.*;
-import model.*;
 
 public final class Main {
 
     public static void main(String[] args) {
-
         Path roomsPath = Path.of("rooms.txt");
-
         if (!Files.exists(roomsPath)) {
-            roomsPath = Path.of("src/main/resources/rooms.txt");
+            roomsPath = Path.of("HotelHub", "rooms.txt");
+        }
+        if (!Files.exists(roomsPath)) {
+            roomsPath = Path.of("src", "main", "resources", "rooms.txt");
         }
 
         Map<String, RoomFactory> roomFactories = Map.of(
@@ -29,39 +34,43 @@ public final class Main {
         );
 
         List<Room> loaded = new RoomLoader(roomFactories).load(roomsPath);
-        RoomRepository rr = new InMemoryRoomRepository(loaded);
-        BookingRepository br = new InMemoryBookingRepository();
-        HousekeepingTaskRepository tr = new InMemoryHousekeepingTaskRepository();
+        RoomRepository roomRepository = new InMemoryRoomRepository(loaded);
+        BookingRepository bookingRepository = new InMemoryBookingRepository();
+        HousekeepingTaskRepository taskRepository = new InMemoryHousekeepingTaskRepository();
 
-        PaymentService ps = new PaymentService(
+        PaymentService payments = new PaymentService(
                 List.of(
                         new PayFastAdapter(new PayFastClient(), "demo-key"),
                         new GlobalPayAdapter(new GlobalPayGateway(), "demo-token")
                 ),
-                "PAYFAST"   );
-        BookingEventPublisher pub = new BookingEventPublisher();
-        pub.subscribe(new EmailNotifier());
-        pub.subscribe(new SmsNotifier());
-        pub.subscribe(new HousekeepingNotifier());
-        pub.subscribe(new AuditLogger());
+                "PAYFAST"
+        );
 
-        HotelServiceImpl hs = new HotelServiceImpl(br, rr, tr, ps, new StandardPricingPolicy(), new StandardRefundPolicy(), pub,
-                Clock.systemDefaultZone() );
+        BookingEventPublisher publisher = new BookingEventPublisher();
+        publisher.subscribe(new EmailNotifier());
+        publisher.subscribe(new SmsNotifier());
+        publisher.subscribe(new HousekeepingNotifier());
+        publisher.subscribe(new AuditLogger());
 
+        HotelServiceImpl hotel = new HotelServiceImpl(
+                bookingRepository,
+                roomRepository,
+                taskRepository,
+                payments,
+                new StandardPricingPolicy(),
+                new StandardRefundPolicy(),
+                publisher,
+                Clock.systemDefaultZone()
+        );
 
-        ReportService report = new ReportService(br, rr);
+        ReportService reports = new ReportService(bookingRepository, roomRepository);
 
-        if (Arrays.asList(args).contains("--acceptance")) {
+        if (List.of(args).contains("--acceptance")) {
             new AcceptanceScenarioRunner().run();
             return;
         }
 
-        if (Arrays.asList(args).contains("--menu")) {
-            new ConsoleMenu(hs, report).run();
-            return;}
-        System.out.println("HotelHub initialized: " + loaded.size() + " rooms. Run with --menu for console menu.");
-        Guest g = new Guest("demo-guest", "Demo Guest", "demo@example.com", null, Guest.Membership.REGULAR);
-        System.out.println("Sample booking total: " + hs.bookRoom(g, 101, LocalDate.of(2027, 3, 10), LocalDate.of(2027, 3, 13), false, false, false, "").total());
+
+        new ConsoleMenu(hotel, reports, payments, roomRepository).run();
     }
 }
-
