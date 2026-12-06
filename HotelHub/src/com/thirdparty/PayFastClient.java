@@ -1,6 +1,5 @@
 package com.thirdparty;
 
-
 /**
  * Third-party SDK #1 -- DO NOT MODIFY.
  * Amounts are in cents. Returns 0 on success, otherwise an error code:

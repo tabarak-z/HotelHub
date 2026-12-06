@@ -1,6 +1,5 @@
 package com.thirdparty;
 
-
 import java.math.BigDecimal;
 
 /**
