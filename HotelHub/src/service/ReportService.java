@@ -23,7 +23,7 @@ public final class ReportService {
   long days = month.lengthOfMonth();
 
   long roomNights = bookings.findAll().stream()
-          .filter(b -> List.of("CONFIRMED", "CHECKED_IN", "CHECKED_OUT").contains(b.status()))
+          .filter(b -> b.state().countsInReport())
           .mapToLong(b -> {
            LocalDate a = b.dates().checkIn().isBefore(month.atDay(1))
                    ? month.atDay(1)
@@ -47,7 +47,7 @@ public final class ReportService {
           .divide(denom, 2, RoundingMode.HALF_UP);
 
   BigDecimal revenue = bookings.findAll().stream()
-          .filter(b -> List.of("CONFIRMED", "CHECKED_IN", "CHECKED_OUT").contains(b.status())
+          .filter(b -> b.state().countsInReport()
                   && YearMonth.from(b.dates().checkIn()).equals(month))
           .map(b -> b.total().amount().subtract(b.refunded().amount()))
           .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -61,7 +61,7 @@ public final class ReportService {
   try {
    Files.writeString(p, monthlyReport(m));
   } catch (IOException e) {
-   throw new RuntimeException(e);
+   throw new error.HotelException("Cannot export report: " + p, e);
   }
  }
 }

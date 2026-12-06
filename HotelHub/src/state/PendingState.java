@@ -15,4 +15,7 @@ public final class PendingState implements BookingState {
     public void cancel(Booking b) {
         b.transition(new CancelledState());
     }
+    public void validatePayment() {}
+    public void validateCancellation() {}
+    public boolean canRemoveUnpaid() { return true; }
 }

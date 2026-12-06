@@ -6,6 +6,18 @@ public interface BookingState {
 
     String name();
 
+    default void validatePayment() {
+        throw new error.InvalidStateTransitionException("Cannot pay booking in " + name());
+    }
+    default void validateCancellation() {
+        throw new error.InvalidStateTransitionException("Cannot cancel booking in " + name());
+    }
+    default boolean requiresRefund() { return false; }
+    default boolean blocksOverlap() { return true; }
+    default boolean countsInReport() { return false; }
+    default boolean canRemoveUnpaid() { return false; }
+
+
     default void pay(Booking b) {
         throw new error.InvalidStateTransitionException(
                 "Cannot pay booking in " + name()
