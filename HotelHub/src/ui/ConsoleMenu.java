@@ -1,6 +1,7 @@
 package ui;
 
 import model.*;
+import command.*;
 import payment.PaymentService;
 import pricing.RamadanOfferPolicy;
 import pricing.StandardPricingPolicy;
@@ -25,14 +26,18 @@ public final class ConsoleMenu {
     private final ReportService reports;
     private final PaymentService payments;
     private final RoomRepository rooms;
+    private final CommandHistory history;
+    private final AcceptanceScenarioRunner scenarios;
     private final Scanner in = new Scanner(System.in);
 
     public ConsoleMenu(HotelServiceImpl hotel, ReportService reports,
-                       PaymentService payments, RoomRepository rooms) {
+                       PaymentService payments, RoomRepository rooms, CommandHistory history, AcceptanceScenarioRunner scenarios) {
         this.hotel = hotel;
         this.reports = reports;
         this.payments = payments;
         this.rooms = rooms;
+        this.history = history;
+        this.scenarios = scenarios;
     }
 
     public void run() {
@@ -69,6 +74,8 @@ public final class ConsoleMenu {
             System.out.println("5. Check Out");
             System.out.println("6. Cancel Booking");
             System.out.println("7. Mark No Show");
+            System.out.println("8. Undo");
+            System.out.println("9. Redo");
             System.out.println("0. Back");
             int choice = readInt("Choose an action: ");
 
@@ -81,6 +88,8 @@ public final class ConsoleMenu {
                     case 5 -> checkOut();
                     case 6 -> cancelBooking();
                     case 7 -> markNoShow();
+                    case 8 -> { history.undo(); System.out.println("Undo successful."); }
+                    case 9 -> { history.redo(); System.out.println("Redo successful."); }
                     case 0 -> back = true;
                     default -> System.out.println("Invalid choice.");
                 }
@@ -162,8 +171,10 @@ public final class ConsoleMenu {
         String requests = readText("Special requests (optional): ");
 
         Guest guest = new Guest(UUID.randomUUID().toString(), name, email, phone, membership);
-        Booking booking = hotel.bookRoom(guest, roomNumber, checkIn, checkOut,
+        CreateBookingCommand command = new CreateBookingCommand(hotel, guest, roomNumber, checkIn, checkOut,
                 extraBed, airportPickup, lateCheckout, requests);
+        history.execute(command);
+        Booking booking = command.booking();
 
         System.out.println("\nBooking created successfully.");
         printBooking(booking);
@@ -179,21 +190,22 @@ public final class ConsoleMenu {
 
     private void checkIn() {
         String id = readText("Booking ID: ");
-        hotel.checkIn(id);
+        history.execute(new CheckInCommand(hotel, id));
         System.out.println("Check-in completed successfully.");
         findAndPrintBooking(id);
     }
 
     private void checkOut() {
         String id = readText("Booking ID: ");
-        hotel.checkOut(id);
+        history.execute(new CheckOutCommand(hotel, id));
         System.out.println("Check-out completed. Room is DIRTY and a housekeeping task was created.");
         findAndPrintBooking(id);
     }
 
     private void cancelBooking() {
         String id = readText("Booking ID: ");
-        Money refund = hotel.cancel(id);
+        history.execute(new CancelBookingCommand(hotel, id));
+        Money refund = hotel.booking(id).refunded();
         System.out.println("Booking cancelled. Refund amount: " + refund);
         findAndPrintBooking(id);
     }
@@ -286,18 +298,19 @@ public final class ConsoleMenu {
 
     private void runAcceptanceScenarios() {
         header("ACCEPTANCE SCENARIOS");
-        System.out.println("Running the implemented pricing scenarios (P1-P5).");
-        System.out.println("Note: the remaining Appendix A scenarios still need to be added to the test runner.\n");
-        new AcceptanceScenarioRunner().run();
+        scenarios.run();
     }
 
     private Guest.Membership readMembership() {
         System.out.println("Membership: 1. REGULAR  2. SILVER  3. GOLD");
-        return switch (readInt("Select membership: ")) {
-            case 2 -> Guest.Membership.SILVER;
-            case 3 -> Guest.Membership.GOLD;
-            default -> Guest.Membership.REGULAR;
-        };
+        while (true) {
+            switch (readInt("Select membership: ")) {
+                case 1: return Guest.Membership.REGULAR;
+                case 2: return Guest.Membership.SILVER;
+                case 3: return Guest.Membership.GOLD;
+                default: System.out.println("Invalid membership choice.");
+            }
+        }
     }
 
     private void findAndPrintBooking(String id) {

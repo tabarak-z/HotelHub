@@ -26,7 +26,7 @@ public final class InMemoryBookingRepository implements BookingRepository {
     public boolean existsOverlapping(int r, DateRange d) {
         return data.values().stream()
                 .anyMatch(b -> b.roomNumber() == r
-                        && !List.of("CANCELLED", "NO_SHOW").contains(b.status())
+                        && b.state().blocksOverlap()
                         && b.dates().overlaps(d));
     }
 }

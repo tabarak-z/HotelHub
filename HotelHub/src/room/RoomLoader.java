@@ -15,6 +15,7 @@ public final class RoomLoader {
 
     public List<Room> load(Path p) {
         List<Room> out = new ArrayList<>();
+        Set<Integer> numbers = new HashSet<>();
 
         try {
             for (String line : Files.readAllLines(p)) {
@@ -22,7 +23,7 @@ public final class RoomLoader {
 
                 if (x.isEmpty() || x.startsWith("#")) continue;
 
-                String[] a = x.split(";");
+                String[] a = x.split(";", -1);
 
                 if (a.length < 2 || a.length > 3) {
                     throw new RoomConfigurationException("Bad room line: " + x);
@@ -38,7 +39,9 @@ public final class RoomLoader {
                         ? RoomStatus.valueOf(a[2].trim().toUpperCase())
                         : RoomStatus.AVAILABLE;
 
-                out.add(f.create(Integer.parseInt(a[1].trim()), s));
+                int number = Integer.parseInt(a[1].trim());
+                if (number <= 0 || !numbers.add(number)) throw new RoomConfigurationException("Invalid or duplicate room number: " + number);
+                out.add(f.create(number, s));
             }
 
         } catch (IOException | IllegalArgumentException e) {

@@ -53,10 +53,11 @@ public final class HotelServiceImpl implements HotelService {
          boolean late,
          String req) {
 
+  if (g == null) throw new InvalidBookingException("Guest is required");
   Room room = rooms.findByNumber(rn)
           .orElseThrow(() -> new RoomNotFoundException("Room " + rn + " not found"));
 
-  if (room.status() != RoomStatus.AVAILABLE) {
+  if (room.status() == RoomStatus.MAINTENANCE) {
    throw new RoomNotAvailableException("Room " + rn + " is " + room.status());
   }
 
@@ -102,6 +103,7 @@ public final class HotelServiceImpl implements HotelService {
  public void pay(String id) {
   Booking b = get(id);
 
+  b.state().validatePayment();
   String txn = payments.pay(b.total(), id);
 
   b.payment(payments.activeProvider(), txn);
@@ -119,9 +121,12 @@ public final class HotelServiceImpl implements HotelService {
   }
 
   Room r = room(b.roomNumber());
+  if (r.status() != RoomStatus.AVAILABLE) throw new RoomNotAvailableException("Room " + r.number() + " is " + r.status());
 
   b.state().checkIn(b);
   r.setStatus(RoomStatus.OCCUPIED);
+  rooms.save(r);
+  bookings.save(b);
 
   events.publish(new BookingEvent(b, b.status()));
  }
@@ -130,7 +135,10 @@ public final class HotelServiceImpl implements HotelService {
   Booking b = get(id);
 
   b.state().checkOut(b);
-  room(b.roomNumber()).setStatus(RoomStatus.DIRTY);
+  Room r = room(b.roomNumber());
+  r.setStatus(RoomStatus.DIRTY);
+  rooms.save(r);
+  bookings.save(b);
 
   HouseKeepingTask t = new HouseKeepingTask(
           UUID.randomUUID().toString(),
@@ -146,13 +154,11 @@ public final class HotelServiceImpl implements HotelService {
  public Money cancel(String id) {
   Booking b = get(id);
 
-  boolean confirmed = b.status().equals("CONFIRMED");
-
-  b.state().cancel(b);
+  b.state().validateCancellation();
 
   Money refund = Money.of("0.00");
 
-  if (confirmed) {
+  if (b.state().requiresRefund()) {
    refund = refunds.refund(b, LocalDate.now(clock));
 
    if (refund.isPositive()) {
@@ -161,6 +167,8 @@ public final class HotelServiceImpl implements HotelService {
    }
   }
 
+  b.state().cancel(b);
+  bookings.save(b);
   events.publish(new BookingEvent(b, b.status()));
 
   return refund;
@@ -174,6 +182,7 @@ public final class HotelServiceImpl implements HotelService {
   }
 
   b.state().noShow(b);
+  bookings.save(b);
   events.publish(new BookingEvent(b, b.status()));
  }
 
@@ -186,9 +195,71 @@ public final class HotelServiceImpl implements HotelService {
 
   tasks.findAll().stream()
           .filter(t -> t.roomNumber() == n && !t.completed())
-          .forEach(HouseKeepingTask::complete);
+          .forEach(t -> { t.complete(); tasks.save(t); });
 
   r.setStatus(RoomStatus.AVAILABLE);
+  rooms.save(r);
+ }
+
+ public Booking booking(String id) { return get(id); }
+
+ public void undoCreation(Booking b) {
+  if (get(b.id()) != b || !b.state().canRemoveUnpaid())
+   throw new InvalidStateTransitionException("Only an unpaid pending booking can be removed");
+  bookings.delete(b.id());
+  events.publish(new BookingEvent(b, "UNDO_CREATE"));
+ }
+
+ public void redoCreation(Booking b) {
+  if (bookings.findById(b.id()).isPresent() || !b.state().canRemoveUnpaid())
+   throw new InvalidStateTransitionException("Cannot restore booking");
+  ensureBookable(b);
+  bookings.save(b);
+  events.publish(new BookingEvent(b, "REDO_CREATE"));
+ }
+
+ private void ensureBookable(Booking b) {
+  if (room(b.roomNumber()).status() == RoomStatus.MAINTENANCE || bookings.existsOverlapping(b.roomNumber(), b.dates()))
+   throw new RoomNotAvailableException("Room is unavailable for restored booking");
+ }
+
+ private void requireState(Booking b, BookingState expected) {
+  if (b.state() != expected) throw new InvalidStateTransitionException("Booking has changed since command execution");
+ }
+
+ public void undoCheckIn(String id, BookingState expected, BookingState previous) {
+  Booking b = get(id);
+  requireState(b, expected);
+  Room r = room(b.roomNumber());
+  if (r.status() != RoomStatus.OCCUPIED) throw new InvalidStateTransitionException("Room is no longer occupied");
+  b.transition(previous);
+  r.setStatus(RoomStatus.AVAILABLE);
+  bookings.save(b); rooms.save(r);
+  events.publish(new BookingEvent(b, "UNDO_CHECK_IN"));
+ }
+
+ public void undoCheckOut(String id, BookingState expected, BookingState previous) {
+  Booking b = get(id);
+  requireState(b, expected);
+  Room r = room(b.roomNumber());
+  List<HouseKeepingTask> related = tasks.findAll().stream().filter(t -> t.bookingId().equals(id)).toList();
+  if (r.status() != RoomStatus.DIRTY || related.size() != 1 || related.get(0).completed())
+   throw new InvalidStateTransitionException("Cannot undo check-out after cleaning or room change");
+  tasks.delete(related.get(0).id());
+  b.transition(previous);
+  r.setStatus(RoomStatus.OCCUPIED);
+  bookings.save(b); rooms.save(r);
+  events.publish(new BookingEvent(b, "UNDO_CHECK_OUT"));
+ }
+
+ public void undoCancellation(String id, BookingState expected, BookingState previous) {
+  Booking b = get(id);
+  requireState(b, expected);
+  if (b.hasPaidRefund()) throw new RefundNotAllowedException("A refunded cancellation cannot be undone");
+  ensureBookable(b);
+  b.transition(previous);
+  bookings.save(b);
+  events.publish(new BookingEvent(b, "UNDO_CANCEL"));
  }
 
  private Room room(int n) {

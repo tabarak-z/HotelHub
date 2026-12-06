@@ -11,4 +11,5 @@ public final class CheckedInState implements BookingState {
     public void checkOut(Booking b) {
         b.transition(new CheckedOutState());
     }
+    public boolean countsInReport() { return true; }
 }
