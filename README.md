@@ -34,12 +34,22 @@ The system redesigns a legacy hotel booking application using Object-Oriented Pr
 - UML
 
 ## How to Run
-1. Clone the GitHub repository.
-2. Open the project using Eclipse IDE or IntelliJ IDEA.
-3. Configure Java 17 or higher.
-4. Build the project.
-5. Run the `Main.java` class.
-6. Use the console menu to access the system features.
+
+Java 17 or newer is required. Open the repository root in IntelliJ IDEA, select a locally installed JDK, and mark `HotelHub/src` as Sources Root if necessary. Use main class `ui.Main`, module `HotelHub`, and working directory `$PROJECT_DIR$/HotelHub`. Run the shared HotelHub Main configuration. If IntelliJ cannot find the saved SDK name, select your own JDK in Project Structure (Project and Modules > Dependencies).
+
+Alternatively, from Git Bash in the repository root:
+
+```bash
+cd HotelHub
+mkdir -p ../bin
+find src -name '*.java' -print0 | xargs -0 javac --release 17 -d ../bin
+java -cp ../bin ui.Main
+java -cp ../bin ui.Main --acceptance
+```
+
+The menu opens by default; option 4 runs all 24 acceptance scenarios using isolated in-memory repositories and fixed dates. The default provider is PayFast; a manager can switch providers in the menu. For a different startup provider use `java -Dhotelhub.paymentProvider=GLOBALPAY -cp ../bin ui.Main`.
+
+Reports attribute revenue to the check-in month, and occupancy counts the overlapping nights of confirmed, checked-in and checked-out bookings. Notifications and payment providers are console simulations supplied by the project or SDK, not live network services.
 
 ## Team Members
 - Tabarak Zitawi
@@ -59,3 +69,4 @@ The system redesigns a legacy hotel booking application using Object-Oriented Pr
 - **University:** An-Najah National University
 - **Course:** Advanced Software Engineering
 - **Instructors:** Dr. Moamin Abughazala and Yanal Sweseh
+
