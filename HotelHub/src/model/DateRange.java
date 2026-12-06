@@ -1,13 +1,12 @@
 package model;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.Objects;
+import error.InvalidBookingException;
 public final class DateRange {
     private final LocalDate checkIn,checkOut;
     public DateRange(LocalDate in,LocalDate out){
-        Objects.requireNonNull(in);
-        Objects.requireNonNull(out);
-        if(!out.isAfter(in))throw new IllegalArgumentException("Check-out must be after check-in");
+        if (in == null || out == null) throw new InvalidBookingException("Booking dates required");
+        if(!out.isAfter(in))throw new InvalidBookingException("Check-out must be after check-in");
         checkIn=in;
         checkOut=out;
     }

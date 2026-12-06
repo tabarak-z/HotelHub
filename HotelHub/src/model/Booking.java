@@ -73,7 +73,7 @@ public final class Booking {
         private int room;
         private LocalDate in,out;
         private boolean extraBed,airportPickup,lateCheckout;
-        private Money total=Money.of("0.00");
+        private Money total;
         public Builder id(String x){
             id=x;return this;}
         public Builder guest(Guest x){
@@ -100,7 +100,8 @@ public final class Booking {
         {total=x;
             return this;}
         public Booking build(){
-            if(id==null||guest==null||room<=0||in==null||out==null||total==null)throw new IllegalArgumentException("Missing required booking fields");
+            if(id==null||id.isBlank()||guest==null||room<=0||in==null||out==null||total==null)throw new error.InvalidBookingException("Missing required booking fields");
+            if(total.amount().signum()<0) throw new error.InvalidBookingException("Negative booking total");
             new DateRange(in,out);
-        return new Booking(this);} }
+            return new Booking(this);} }
 }

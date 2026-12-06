@@ -8,7 +8,7 @@ public final class Guest {
     private final Membership membership;
     public Guest(String id,String name,String email,String phone,Membership membership){
         if(id==null||id.isBlank()||name==null||name.isBlank())
-            throw new IllegalArgumentException("Guest id and name required");
+            throw new error.InvalidBookingException("Guest id and name required");
         this.id=id;this.name=name;this.email=new Email(email);
         this.phone=phone==null||phone.isBlank()?null:phone;
         this.membership=membership==null?Membership.REGULAR:membership;}
