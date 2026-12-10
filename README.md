@@ -61,10 +61,6 @@ Reports attribute revenue to the check-in month, and occupancy counts the overla
 - Pull requests
 - Code reviews
 
-## Project Versions
-- **v1.0:** System implementation before the change request.
-- **v1.1:** Updated system after implementing the change request.
-
 ## Academic Information
 - **University:** An-Najah National University
 - **Course:** Advanced Software Engineering
