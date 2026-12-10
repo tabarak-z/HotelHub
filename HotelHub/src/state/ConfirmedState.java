@@ -20,6 +20,10 @@ public final class ConfirmedState implements BookingState {
         b.transition(new NoShowState());
     }
     public void validateCancellation() {}
-    public boolean requiresRefund() { return true; }
-    public boolean countsInReport() { return true; }
+
+    public boolean requiresRefund() {
+        return true; }
+
+    public boolean countsInReport() {
+        return true; }
 }

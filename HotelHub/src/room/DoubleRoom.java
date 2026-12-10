@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 public final class DoubleRoom extends Room {
 
     public DoubleRoom(int n, RoomStatus s) {
+
         super(n, s);
     }
 

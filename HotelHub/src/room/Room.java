@@ -13,14 +13,17 @@ public abstract class Room {
     }
 
     public int number() {
+
         return number;
     }
 
     public RoomStatus status() {
+
         return status;
     }
 
     public void setStatus(RoomStatus s) {
+
         status = s;
     }
 

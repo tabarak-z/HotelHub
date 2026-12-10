@@ -18,9 +18,7 @@ import java.util.List;
 import java.util.Scanner;
 import java.util.UUID;
 
-/**
- * Console interface for the three HotelHub user roles.
- */
+
 public final class ConsoleMenu {
     private final HotelServiceImpl hotel;
     private final ReportService reports;

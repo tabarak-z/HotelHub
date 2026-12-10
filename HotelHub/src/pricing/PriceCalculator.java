@@ -1,1 +1,8 @@
-package pricing;import model.*;public interface PriceCalculator{Money calculate();}
+package pricing;
+
+import model.*;
+
+public interface PriceCalculator {
+
+    Money calculate();
+}
